@@ -5,6 +5,7 @@ on:
     branches: [ main, develop ]
     paths:
       - 'core-api/**'
+      - '.github/workflows/ci.yml'
   pull_request:
     branches: [ main, develop ]
     paths:
@@ -13,6 +14,22 @@ on:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+
+    # The Spring context test needs a real PostgreSQL, like in production.
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: energysense
+          POSTGRES_USER: energysense
+          POSTGRES_PASSWORD: energysense
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U energysense"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
 
     steps:
       - name: Checkout code
@@ -27,6 +44,8 @@ jobs:
 
       - name: Build and run tests
         working-directory: ./core-api
+        env:
+          SPRING_DATASOURCE_URL: jdbc:postgresql://localhost:5432/energysense
         run: mvn -B clean verify
 
       - name: Upload test results

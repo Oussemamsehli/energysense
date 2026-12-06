@@ -1,0 +1,87 @@
+# DevSecOps checks for EnergySense.
+# Gates (the run fails): leaked secrets anywhere in the Git history, and any HIGH or CRITICAL
+# dependency vulnerability that already has a fix. Everything else is reported, not blocking:
+# all Trivy and Checkov findings go to the repository's Security tab (code scanning), so they
+# are tracked as a backlog instead of being ignored.
+# Scanners run from pinned Docker images, the same versions as on a developer machine.
+name: Security
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+  schedule:
+    - cron: '0 6 * * 1'   # every Monday: new CVEs appear without any code change
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.21.2
+  TRIVY_IMAGE: aquasec/trivy:0.71.2
+  CHECKOV_IMAGE: bridgecrew/checkov:3.3.1
+
+jobs:
+  secrets:
+    name: Secrets (Gitleaks, full history)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Scan every commit for secrets
+        run: docker run --rm -v "$PWD:/repo" "$GITLEAKS_IMAGE" detect --source /repo --redact --no-banner -v
+
+  dependencies:
+    name: Dependencies (Trivy)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      # Resolve Maven dependencies first: Trivy then reads the local repository instead of
+      # querying Maven Central for every BOM (which gets rate-limited, HTTP 429).
+      - uses: actions/setup-java@v4
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+          cache: maven
+      - name: Resolve Maven dependencies
+        run: mvn -B -q -f core-api/pom.xml dependency:go-offline
+      - name: Report all findings (SARIF)
+        run: >
+          docker run --rm -v "$PWD:/repo" -v "$HOME/.m2:/root/.m2:ro" -w /repo "$TRIVY_IMAGE"
+          fs --scanners vuln,secret --offline-scan --format sarif --output trivy.sarif --exit-code 0 .
+      - name: Upload to the Security tab
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: trivy.sarif
+          category: trivy
+      - name: Gate on fixable HIGH and CRITICAL vulnerabilities
+        run: >
+          docker run --rm -v "$PWD:/repo" -v "$HOME/.m2:/root/.m2:ro" -w /repo "$TRIVY_IMAGE"
+          fs --scanners vuln,secret --offline-scan --severity HIGH,CRITICAL --ignore-unfixed --exit-code 1 .
+
+  iac:
+    name: Infrastructure as Code (Checkov)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan Terraform and Kubernetes manifests
+        run: >
+          docker run --rm -v "$PWD:/repo" -w /repo "$CHECKOV_IMAGE"
+          -d /repo --framework terraform kubernetes --quiet --soft-fail
+          -o cli -o sarif --output-file-path console,checkov.sarif
+      - name: Upload to the Security tab
+        if: always()
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: checkov.sarif
+          category: checkov

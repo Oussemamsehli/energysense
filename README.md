@@ -12,6 +12,7 @@
 ![Terraform](https://img.shields.io/badge/Terraform-IaC-7B42BC?style=flat-square&logo=terraform)
 ![Jenkins](https://img.shields.io/badge/Jenkins-CI%2FCD-D24939?style=flat-square&logo=jenkins)
 ![ArgoCD](https://img.shields.io/badge/ArgoCD-GitOps-EF7B4D?style=flat-square&logo=argo)
+[![Security](https://github.com/Oussemamsehli/energysense/actions/workflows/security.yml/badge.svg)](https://github.com/Oussemamsehli/energysense/actions/workflows/security.yml)
 
 *Portfolio project — DevOps & Cloud Engineering*
 
@@ -26,7 +27,8 @@ EnergySense is a cloud-native platform for real-time HVAC system monitoring and 
 **Key design decisions:**
 - **Hexagonal architecture** (ports & adapters) for clean separation between domain logic and infrastructure
 - **GitOps workflow** with Jenkins CI and ArgoCD continuous delivery
-- **Infrastructure as Code** with Terraform and security scanning via Checkov (17 checks)
+- **Infrastructure as Code** with Terraform, scanned by Checkov
+- **DevSecOps pipeline** (GitHub Actions): Gitleaks on the full Git history, Trivy on dependencies (fails on any fixable HIGH or CRITICAL CVE), Checkov on Terraform and Kubernetes manifests, all findings reported to the Security tab
 - **Full observability stack** with Prometheus, Grafana, and Loki
 
 ---
@@ -76,7 +78,8 @@ Site ──► Sensor ──► Reading
 | Container | Docker, Docker Compose |
 | Orchestration | Kubernetes (Minikube), Helm |
 | CI/CD | Jenkins, ArgoCD (GitOps) |
-| IaC | Terraform + Checkov (17 security checks) |
+| IaC | Terraform + Checkov |
+| DevSecOps | Gitleaks, Trivy, Checkov (GitHub Actions, weekly re-scan) |
 | Observability | Prometheus, Grafana, Loki |
 | API Docs | SpringDoc OpenAPI / Swagger UI |
 
@@ -224,7 +227,7 @@ terraform plan
 terraform apply
 ```
 
-Security scanning with Checkov — **17 checks passing**.
+Security scanning with Checkov (also run on every push by the Security workflow; current Terraform results: 17 passed, 9 open findings tracked in the Security tab).
 
 ```bash
 checkov -d terraform/
@@ -305,3 +308,15 @@ Background in HVAC & Refrigeration Engineering
 <div align="center">
 <sub>Built with ☕ Java, 🌿 Spring Boot, and a lot of <code>kubectl logs</code></sub>
 </div>
+
+## Security
+
+The [Security workflow](.github/workflows/security.yml) runs on every push, on pull requests and every Monday:
+
+| Check | Tool | Blocks the pipeline? |
+|---|---|---|
+| Secrets in the whole Git history | Gitleaks | Yes |
+| Vulnerable dependencies (Maven, npm) | Trivy | Yes, for HIGH or CRITICAL CVEs that have a fix |
+| Terraform and Kubernetes misconfigurations | Checkov | No: reported to the Security tab as a backlog |
+
+First run (December 2026): no secret in 103 commits; 25 fixable HIGH/CRITICAL CVEs (Tomcat, Spring Framework, Jackson, PostgreSQL driver, Angular) fixed by patch upgrades; Checkov findings (Kubernetes security contexts, resource limits, namespaces; S3 and VPC logging in Terraform) left open as the hardening backlog.

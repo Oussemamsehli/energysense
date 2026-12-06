@@ -19,6 +19,13 @@
 
     <properties>
         <java.version>21</java.version>
+        <!-- Security patches found by Trivy (see .github/workflows/security.yml).
+             Remove each override once the Spring Boot parent ships the same or a newer version. -->
+        <tomcat.version>11.0.25</tomcat.version>
+        <spring-framework.version>7.0.9</spring-framework.version>
+        <jackson-bom.version>3.1.7</jackson-bom.version>
+        <jackson-2-bom.version>2.21.7</jackson-2-bom.version>
+        <postgresql.version>42.7.12</postgresql.version>
     </properties>
 
     <dependencies>
