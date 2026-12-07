@@ -19,10 +19,17 @@ spec:
           env:
             - name: POSTGRES_DB
               value: "energysense"
+            # Same Secret as the API, created outside Git (see README).
             - name: POSTGRES_USER
-              value: "energysense"
+              valueFrom:
+                secretKeyRef:
+                  name: energysense-db
+                  key: username
             - name: POSTGRES_PASSWORD
-              value: "energysense"
+              valueFrom:
+                secretKeyRef:
+                  name: energysense-db
+                  key: password
           ports:
             - containerPort: 5432
 ---

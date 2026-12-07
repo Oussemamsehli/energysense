@@ -171,6 +171,11 @@ curl http://localhost:8080/api/sites \
 # Start Minikube
 minikube start --driver=docker
 
+# Database credentials: a Secret created outside Git, never committed
+kubectl create secret generic energysense-db \
+  --from-literal=username=energysense \
+  --from-literal=password="$(openssl rand -base64 24)"
+
 # Deploy via ArgoCD (GitOps)
 kubectl apply -f k8s/
 

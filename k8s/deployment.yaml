@@ -18,7 +18,6 @@ spec:
       containers:
         - name: energysense-core-api
           image: oussemamsehli/energysense-core-api:45
-          image: oussemamsehli/energysense-core-api:45
           ports:
             - containerPort: 8080
           env:
@@ -26,9 +25,16 @@ spec:
               value: "prod"
             - name: SPRING_DATASOURCE_URL
               value: "jdbc:postgresql://postgres:5432/energysense"
+            # Credentials come from the Secret "energysense-db", created outside Git (see README).
             - name: SPRING_DATASOURCE_USERNAME
-              value: "energysense"
+              valueFrom:
+                secretKeyRef:
+                  name: energysense-db
+                  key: username
             - name: SPRING_DATASOURCE_PASSWORD
-              value: "energysense"
+              valueFrom:
+                secretKeyRef:
+                  name: energysense-db
+                  key: password
             - name: SPRING_AUTOCONFIGURE_EXCLUDE
               value: "org.springframework.boot.autoconfigure.integration.IntegrationAutoConfiguration"
